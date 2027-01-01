@@ -157,14 +157,18 @@ export default function Scene02Corkboard() {
       setIsSmallScreen(window.innerWidth < 640);
       const linksEnabled = window.innerWidth >= 768;
       setIsMdUp(linksEnabled);
-      if (!linksEnabled) setTooltip(null);
+      setTooltip(null);
     };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  const showTooltip = (event) => {
-    setTooltip({ x: event.clientX, y: event.clientY });
+  const showTooltip = ({ clientX: x, clientY: y }) => {
+    const { clientWidth: width, clientHeight: height } = document.documentElement;
+    setTooltip({
+      ...(x < width / 2 ? { left: x + 28 } : { right: width - x + 28 }),
+      ...(y < height / 2 ? { top: y + 24 } : { bottom: height - y + 24 }),
+    });
   };
   const linkHandlers = (url) => {
     if (!isMdUp) {
@@ -573,16 +577,12 @@ export default function Scene02Corkboard() {
         ? createPortal(
             <div
               className={[
-                "pointer-events-none fixed z-[150] hidden",
+                "pointer-events-none fixed z-[150] hidden whitespace-nowrap",
                 "border border-black/20 bg-white px-1.5 py-0.5 text-xs font-[var(--font-newsreader)] rounded-sm",
                 "font-semibold italic uppercase tracking-[0.08em] text-neutral-900 shadow-sm",
                 "md:block",
               ].join(" ")}
-              style={{
-                left: tooltip.x + 28,
-                top: tooltip.y + 24,
-                transform: "translate3d(0, 0, 0)",
-              }}
+              style={tooltip}
             >
               Click to open link
             </div>,
