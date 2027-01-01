@@ -147,7 +147,7 @@ export default function Scene02Corkboard() {
   const [isSmallScreen, setIsSmallScreen] = useState(false);
   const [isMdUp, setIsMdUp] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
-  const [tooltip, setTooltip] = useState({ x: 0, y: 0, visible: false });
+  const [tooltip, setTooltip] = useState(null);
   const developProgressValue = useMotionValue(0);
   const reduceMotion = useReducedMotion();
   const showHand = isMdUp && !reduceMotion;
@@ -155,12 +155,17 @@ export default function Scene02Corkboard() {
     setIsMounted(true);
     const update = () => {
       setIsSmallScreen(window.innerWidth < 640);
-      setIsMdUp(window.innerWidth >= 768);
+      const linksEnabled = window.innerWidth >= 768;
+      setIsMdUp(linksEnabled);
+      if (!linksEnabled) setTooltip(null);
     };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
+  const showTooltip = (event) => {
+    setTooltip({ x: event.clientX, y: event.clientY });
+  };
   const linkHandlers = (url) => {
     if (!isMdUp) {
       return {};
@@ -177,15 +182,9 @@ export default function Scene02Corkboard() {
           window.open(url, "_blank", "noopener,noreferrer");
         }
       },
-      onMouseEnter: (event) => {
-        setTooltip({ x: event.clientX, y: event.clientY, visible: true });
-      },
-      onMouseMove: (event) => {
-        setTooltip({ x: event.clientX, y: event.clientY, visible: true });
-      },
-      onMouseLeave: () => {
-        setTooltip((current) => ({ ...current, visible: false }));
-      },
+      onMouseEnter: showTooltip,
+      onMouseMove: showTooltip,
+      onMouseLeave: () => setTooltip(null),
     };
   };
   const { scrollYProgress } = useScroll({
@@ -570,7 +569,7 @@ export default function Scene02Corkboard() {
             document.body,
           )
         : null}
-      {isMounted && isMdUp
+      {isMdUp && tooltip
         ? createPortal(
             <div
               className={[
@@ -582,7 +581,6 @@ export default function Scene02Corkboard() {
               style={{
                 left: tooltip.x + 28,
                 top: tooltip.y + 24,
-                opacity: tooltip.visible ? 1 : 0,
                 transform: "translate3d(0, 0, 0)",
               }}
             >

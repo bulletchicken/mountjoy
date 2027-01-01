@@ -3,6 +3,11 @@
 import { forwardRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+function showFolderDialog(dialog) {
+  dialog.showModal();
+  return () => dialog.close();
+}
+
 const BlackWhiteFolder = forwardRef(function BlackWhiteFolder(
   {
     label,
@@ -206,7 +211,10 @@ const BlackWhiteFolder = forwardRef(function BlackWhiteFolder(
 
   const reportVisibilityClass = isBaseScreen ? "opacity-0" : "";
   const paperStack = (
-    <div className={`${paperStackPosition} ${paperZClass} ${paperStackClassName}`}>
+    <div
+      inert={interactive && !visualOpen}
+      className={`${paperStackPosition} ${paperZClass} ${paperStackClassName}`}
+    >
       <div
         className="relative h-full transition-transform duration-300 ease-out"
         style={{
@@ -286,31 +294,33 @@ const BlackWhiteFolder = forwardRef(function BlackWhiteFolder(
   const modalNode =
     isSmallScreen && isOpen && typeof document !== "undefined"
       ? createPortal(
-          <div
-            className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-black/50 p-4"
-            onClick={handleClose}
+          <dialog
+            ref={showFolderDialog}
+            aria-label={`${label || "Project"} case file`}
+            data-lenis-prevent=""
+            className="fixed inset-0 h-dvh w-screen max-h-none max-w-none flex-col items-center justify-center overflow-auto overscroll-contain bg-transparent p-4 open:flex backdrop:bg-black/50"
+            onCancel={handleClose}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) handleClose();
+            }}
           >
+            <button
+              type="button"
+              className="order-last mt-6 inline-flex items-center gap-2 rounded-full border-2 border-black bg-white px-6 py-3 text-base font-black uppercase tracking-[0.12em]"
+              aria-label="Close"
+              onClick={handleClose}
+            >
+              <span className="text-2xl leading-none">×</span>
+              Close
+            </button>
             <div
               className="relative h-[70vh] w-[94vw] max-w-[640px] overflow-hidden rounded-[18px] border-2 border-black bg-white shadow-[0_16px_50px_rgba(0,0,0,0.4)]"
-              onClick={(event) => event.stopPropagation()}
             >
               <div className={modalContentClass}>
                 {resolvedModalContent}
               </div>
             </div>
-            <button
-              type="button"
-              className="mt-6 inline-flex items-center gap-2 rounded-full border-2 border-black bg-white px-6 py-3 text-base font-black uppercase tracking-[0.12em]"
-              aria-label="Close"
-              onClick={(event) => {
-                event.stopPropagation();
-                handleClose();
-              }}
-            >
-              <span className="text-2xl leading-none">×</span>
-              Close
-            </button>
-          </div>,
+          </dialog>,
           document.body,
         )
       : null;
