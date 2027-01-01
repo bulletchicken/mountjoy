@@ -580,7 +580,6 @@ export default function Scene03Files() {
           reverse
           spineSide="right"
           centerOffsetX={460}
-          folderBaseShiftClassName="-translate-x-4"
           folderProps={{
             label: "Goose Cart",
             caseNumber: "004",
@@ -764,8 +763,13 @@ export default function Scene03Files() {
         <div
           ref={secretRef}
           className="relative w-full flex justify-center"
-          onClick={selectCipher}
         >
+          <button
+            type="button"
+            aria-label="Select the hidden message"
+            className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+            onClick={selectCipher}
+          />
           <div className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
             <div className="w-full flex justify-center">
               <p
@@ -823,23 +827,20 @@ export default function Scene03Files() {
           href="https://devpost.com/jeremysu64"
           target="_blank"
           rel="noreferrer"
-          className="group relative inline-flex items-center justify-center transition-transform duration-200 hover:-translate-y-1"
+          className="group inline-flex flex-col items-center gap-2 rounded-sm font-mono focus-visible:outline-4 focus-visible:outline-offset-8 focus-visible:outline-black"
           aria-label="More projects on Devpost"
         >
           <Image
             src="/ball_button.webp"
-            alt="More projects on Devpost"
+            alt=""
             width={980}
             height={980}
-            className="h-[240px] w-[240px] object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] transition-transform duration-200 group-hover:rotate-[-4deg] group-hover:scale-[1.06] group-hover:drop-shadow-[0_14px_24px_rgba(0,0,0,0.4)] sm:h-[280px] sm:w-[280px] md:h-[320px] md:w-[320px] lg:h-[360px] lg:w-[360px]"
+            className="size-48 object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.3)] motion-safe:transition-transform motion-safe:group-hover:-rotate-6 sm:size-56 md:size-64"
           />
-          <Image
-            src="/click_it.webp"
-            alt=""
-            width={526}
-            height={323}
-            className="pointer-events-none absolute bottom-0 right-0 h-[84px] w-auto translate-x-[42%] translate-y-[42%] object-contain sm:h-[92px] md:h-[104px] lg:h-[118px]"
-          />
+          <span className="flex min-h-12 items-center gap-3 border-[3px] border-black bg-white px-4 py-2 text-sm font-bold uppercase tracking-wider text-black shadow-[4px_4px_0_black] group-hover:bg-black group-hover:text-white group-active:translate-x-1 group-active:translate-y-1 group-active:shadow-none sm:text-base">
+            More projects on Devpost
+            <span aria-hidden="true" className="text-xl">↗</span>
+          </span>
         </a>
       </div>
       <style jsx>{`
