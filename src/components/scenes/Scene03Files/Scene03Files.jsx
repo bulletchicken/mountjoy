@@ -763,8 +763,13 @@ export default function Scene03Files() {
         <div
           ref={secretRef}
           className="relative w-full flex justify-center"
-          onClick={selectCipher}
         >
+          <button
+            type="button"
+            aria-label="Select the hidden message"
+            className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+            onClick={selectCipher}
+          />
           <div className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
             <div className="w-full flex justify-center">
               <p

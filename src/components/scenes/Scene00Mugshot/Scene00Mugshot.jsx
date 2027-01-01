@@ -1,6 +1,6 @@
 "use client";
 import { motion, useTransform } from "framer-motion";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 export default function Page({
   backgroundColor,
   scrollYProgress,
@@ -11,6 +11,7 @@ export default function Page({
   const photoOpacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
   const textY = useTransform(scrollYProgress, [0, 0.2], [0, -12]);
   const videoRef = useRef(null);
+  const [erasing, setErasing] = useState(false);
   const hasNotifiedRef = useRef(false);
 
   const notifyVideoReady = useCallback(() => {
@@ -30,16 +31,35 @@ export default function Page({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (shouldPlay) {
-      const playPromise = video.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {});
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const syncPlayback = () => {
+      if (reduced.matches) {
+        video.pause();
+        // The opening frame is empty. Hold the portrait near the end instead.
+        if (Number.isFinite(video.duration)) {
+          const still = Math.max(0, video.duration - 0.5);
+          if (Math.abs(video.currentTime - still) > 0.1) video.currentTime = still;
+        }
+      } else if (!shouldPlay || erasing || document.hidden || photoOpacity.get() <= 0) {
+        video.pause();
+      } else if (video.paused) {
+        video.play().catch(() => {});
       }
-      return;
-    }
-    video.pause();
-    video.load();
-  }, [shouldPlay]);
+    };
+
+    syncPlayback();
+    const unsubscribe = photoOpacity.on("change", syncPlayback);
+    video.addEventListener("loadedmetadata", syncPlayback);
+    reduced.addEventListener("change", syncPlayback);
+    document.addEventListener("visibilitychange", syncPlayback);
+    return () => {
+      unsubscribe();
+      video.removeEventListener("loadedmetadata", syncPlayback);
+      reduced.removeEventListener("change", syncPlayback);
+      document.removeEventListener("visibilitychange", syncPlayback);
+    };
+  }, [erasing, photoOpacity, shouldPlay]);
 
   return (
     <motion.div
@@ -54,24 +74,49 @@ export default function Page({
         style={{ opacity: photoOpacity }}
       >
         <div className="mx-auto flex w-full justify-center overflow-visible">
-          <video
-            ref={videoRef}
-            className="boomerang-video aspect-[3/2] min-h-[80vh] shrink-0 w-[250vw] object-contain object-bottom sm:w-[155vw] md:w-[115vw] lg:w-[100vw] xl:w-[80vw] max-w-none"
-            autoPlay={shouldPlay}
-            muted
-            playsInline
-            preload="auto"
-            loop
-            controls={false}
-            disablePictureInPicture
-            controlsList="nodownload noplaybackrate noremoteplayback"
-            onCanPlay={notifyVideoReady}
-            onCanPlayThrough={notifyVideoReady}
-            onPlaying={notifyVideoReady}
-            onError={notifyVideoReady}
+          <div className="relative aspect-[3/2] min-h-[80vh] shrink-0 w-[250vw] sm:w-[155vw] md:w-[115vw] lg:w-[100vw] xl:w-[80vw]">
+            <video
+              ref={videoRef}
+              className="boomerang-video absolute inset-0 h-full w-full object-contain object-bottom"
+              muted
+              playsInline
+              preload="auto"
+              controls={false}
+              disablePictureInPicture
+              controlsList="nodownload noplaybackrate noremoteplayback"
+              onLoadedData={notifyVideoReady}
+              onCanPlay={notifyVideoReady}
+              onPlaying={notifyVideoReady}
+              onError={notifyVideoReady}
+              onEnded={() => setErasing(true)}
+              style={erasing ? { animation: "portrait-out 500ms steps(1) forwards" } : undefined}
             >
-              <source src="/Landing_page_video.mp4" type="video/mp4" />
+              <source src="/mugshot-1080.mp4" type="video/mp4" />
             </video>
+            {erasing && (
+              <motion.svg
+                aria-hidden="true"
+                className="absolute bottom-0 left-0 w-full"
+                viewBox="0 0 1000 562.5"
+                fill="none"
+                stroke="black"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ transformOrigin: "50% 62%" }}
+                animate={{ scale: [1, 1, 0.12, 0.12], opacity: [1, 1, 1, 0] }}
+                transition={{ duration: 0.5, times: [0, 0.52, 0.9, 1], ease: "easeIn" }}
+                onAnimationComplete={() => setErasing(false)}
+              >
+                <motion.path
+                  d="M387 173 Q612 69 551 146 L412 253 Q730 76 491 235 L392 301 Q705 120 525 266 L348 392 Q722 146 546 302 L341 463 Q759 193 562 363 L298 533 Q813 230 553 431 L347 552 Q836 291 588 478 L465 552 L674 461 L569 550 L679 520"
+                  strokeWidth="26"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.24, ease: "linear" }}
+                />
+              </motion.svg>
+            )}
+          </div>
         </div>
       </motion.div>
 
@@ -126,6 +171,11 @@ export default function Page({
           </div>
         </div>
       </motion.div>
+      <style jsx global>{`
+        @keyframes portrait-out {
+          48%, 100% { opacity: 0; }
+        }
+      `}</style>
       <style jsx>{`
         .type-line {
           white-space: nowrap;
@@ -137,6 +187,10 @@ export default function Page({
           clip-path: inset(0 100% 0 0);
           animation: type-in var(--type-duration, 1.4s)
             steps(var(--type-steps, 28), end) forwards;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .type-text { animation: none; clip-path: none; }
         }
 
         @keyframes type-in {
