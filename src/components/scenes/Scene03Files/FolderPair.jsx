@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BlackWhiteFolder from "@/components/fx/BlackWhiteFolder.jsx";
 
 export default function FolderPair({
@@ -22,7 +22,7 @@ export default function FolderPair({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const folderRef = useRef(null);
 
-  const updateOffset = () => {
+  const updateOffset = useCallback(() => {
     if (!folderRef.current) {
       return;
     }
@@ -52,17 +52,23 @@ export default function FolderPair({
       x: cappedX,
       y: 0,
     });
-  };
+  }, [
+    centerOffsetX,
+    largeBreakpoint,
+    maxOffsetXSmall,
+    smallBreakpoint,
+    spineSide,
+    targetXRatio,
+    targetXRatioLarge,
+  ]);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
-    updateOffset();
-    const handleResize = () => updateOffset();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [isOpen]);
+    window.addEventListener("resize", updateOffset);
+    return () => window.removeEventListener("resize", updateOffset);
+  }, [isOpen, updateOffset]);
 
   const resolvedFolderContent =
     typeof folderContent === "function"
@@ -105,7 +111,7 @@ export default function FolderPair({
   const shiftDirection = reverse ? -1 : 1;
   const mediaNode = (
     <div
-      className="relative z-10 transition-transform duration-700 delay-75 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+      className="relative z-10 flex min-w-0 justify-center transition-transform duration-700 delay-75 [&>*]:shrink-0 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
       style={{
         transform: isOpen
           ? `translateX(${shiftDirection * 60}px) rotate(${
@@ -120,7 +126,7 @@ export default function FolderPair({
   );
 
   return (
-    <div className="flex flex-nowrap items-center justify-center gap-0 sm:gap-2 md:gap-4 lg:gap-8 xl:gap-12">
+    <div className="flex max-w-[calc(100vw+10rem)] flex-nowrap items-center justify-center gap-0 sm:max-w-screen sm:gap-2 md:gap-4 lg:gap-8 xl:gap-12">
       {reverse ? mediaNode : folderNode}
       {reverse ? folderNode : mediaNode}
     </div>

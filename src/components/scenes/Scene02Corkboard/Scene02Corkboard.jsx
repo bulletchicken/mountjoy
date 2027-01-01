@@ -9,6 +9,7 @@ import {
   useMotionValue,
   useMotionValueEvent,
   useMotionTemplate,
+  useReducedMotion,
   useScroll,
   useTransform,
 } from "framer-motion";
@@ -35,8 +36,6 @@ const FLASH_WASH_OPACITY = [0, 0.9, 0.62, 0.36, 0.16, 0];
 const FLASH_WASH_SCALE = [1, 1.08, 1.03, 1.08, 1.12, 1.16];
 const FLARE_OPACITY = [0, 1, 0.85, 0.5, 0.2, 0];
 const FLASH_DELAY = 0.22;
-const DEVELOP_DELAY = 0.12;
-const FLASH_TRIGGER = 0.18;
 const FLASH_RESET = 0.05;
 const WATERLOO_URL =
   "https://uwaterloo.ca/systems-design-engineering/about-department-systems-design-engineering/what-systems-design-engineering";
@@ -150,7 +149,8 @@ export default function Scene02Corkboard() {
   const [isMounted, setIsMounted] = useState(false);
   const [tooltip, setTooltip] = useState({ x: 0, y: 0, visible: false });
   const developProgressValue = useMotionValue(0);
-  const developHasRunRef = useRef(false);
+  const reduceMotion = useReducedMotion();
+  const showHand = isMdUp && !reduceMotion;
   useEffect(() => {
     setIsMounted(true);
     const update = () => {
@@ -204,8 +204,6 @@ export default function Scene02Corkboard() {
   const blastControls = useAnimationControls();
   const washControls = useAnimationControls();
   const flareControls = useAnimationControls();
-  const [flashFired, setFlashFired] = useState(false);
-  const developAnimationRef = useRef(null);
   const flashHasFiredRef = useRef(false);
   const flashLastProgress = useRef(0);
   const stringProgress = useTransform(
@@ -216,8 +214,8 @@ export default function Scene02Corkboard() {
   );
   const handScrollStart = 0.04;
   const handScrollPeak = 0.3;
-  const handScrollHoldEnd = 0.36;
-  const handScrollEnd = 0.52;
+  const handScrollHoldEnd = 0.5;
+  const handScrollEnd = 0.72;
   const handHiddenOffset = 160;
   const handPeakOffset = 40;
   const handRiseOffset = useTransform(handProgress, (value) => {
@@ -237,29 +235,35 @@ export default function Scene02Corkboard() {
     return handPeakOffset + (handHiddenOffset - handPeakOffset) * eased;
   });
   const handRise = useMotionTemplate`${handRiseOffset}vh`;
-  const developProgress = useTransform(developProgressValue, [0, 1], [0, 1]);
-
-  const startDevelop = () => {
-    if (developHasRunRef.current) {
-      return;
-    }
-    developHasRunRef.current = true;
-    if (developAnimationRef.current) {
-      developAnimationRef.current.stop();
-    }
-    developProgressValue.set(0);
-    developAnimationRef.current = animate(developProgressValue, 1, {
-      duration: 3.2,
-      ease: "easeOut",
-    });
-  };
+  // A quick scroll should reveal the photo by the time the hand reaches its
+  // peak. The timer finishes the reveal if the reader stops partway through.
+  const scrollReveal = useTransform(
+    handProgress,
+    [handScrollStart, handScrollPeak],
+    [0, 1],
+  );
+  const developProgress = useTransform(() => {
+    const timed = developProgressValue.get();
+    const scrolled = scrollReveal.get();
+    return reduceMotion ? 1 : Math.max(timed, scrolled);
+  });
 
   useEffect(() => {
-    if (!isMdUp || !htnPolaroidInView || flashHasFiredRef.current) {
+    if (!htnPolaroidInView || reduceMotion) {
+      return;
+    }
+    const reveal = animate(developProgressValue, 1, {
+      duration: 1.6,
+      ease: "easeOut",
+    });
+    return () => reveal.stop();
+  }, [developProgressValue, htnPolaroidInView, reduceMotion]);
+
+  useEffect(() => {
+    if (!showHand || !htnPolaroidInView || flashHasFiredRef.current) {
       return;
     }
     flashHasFiredRef.current = true;
-    setFlashFired(true);
     void blastControls.start({
       opacity: FLASH_BLAST_OPACITY,
       transition: {
@@ -288,23 +292,7 @@ export default function Scene02Corkboard() {
         delay: FLASH_DELAY,
       },
     });
-    const developTimer = setTimeout(() => {
-      startDevelop();
-    }, DEVELOP_DELAY * 1000);
-    return () => clearTimeout(developTimer);
-  }, [
-    blastControls,
-    flareControls,
-    htnPolaroidInView,
-    isMdUp,
-    washControls,
-    developProgressValue,
-  ]);
-  useEffect(() => {
-    if (!isMdUp && htnPolaroidInView) {
-      startDevelop();
-    }
-  }, [htnPolaroidInView, isMdUp]);
+  }, [blastControls, flareControls, htnPolaroidInView, showHand, washControls]);
 
   useMotionValueEvent(flashProgress, "change", (value) => {
     const last = flashLastProgress.current;
@@ -315,11 +303,6 @@ export default function Scene02Corkboard() {
       last > FLASH_RESET
     ) {
       flashHasFiredRef.current = false;
-      setFlashFired(false);
-      developHasRunRef.current = false;
-      if (developAnimationRef.current) {
-        developAnimationRef.current.stop();
-      }
       developProgressValue.set(0);
     }
   });
@@ -479,7 +462,7 @@ export default function Scene02Corkboard() {
         backgroundSize: "800px 534px",
       }}
     >
-      {isMounted && isMdUp
+      {isMounted && showHand
         ? createPortal(
             <>
               <motion.div
@@ -527,14 +510,14 @@ export default function Scene02Corkboard() {
               />
               <motion.div
                 aria-hidden="true"
-                className="pointer-events-none fixed inset-0 z-[138] mix-blend-screen"
+                className="pointer-events-none fixed inset-y-0 -left-[20vw] right-0 z-[138] mix-blend-screen"
                 initial={{ opacity: 0 }}
                 animate={flareControls}
                 style={{
                   backgroundImage: `url(${FLASH_FLARE_IMAGE})`,
                   backgroundRepeat: "no-repeat",
                   backgroundPosition: "100% 50%",
-                  backgroundSize: "120vw auto",
+                  backgroundSize: "cover",
                   filter: "brightness(2.1) contrast(1.5) saturate(0.4)",
                   willChange: "opacity, filter",
                 }}
@@ -854,7 +837,7 @@ export default function Scene02Corkboard() {
                   className="h-auto w-[220px] opacity-80"
                 />
               </div>
-              {isMdUp ? (
+              {showHand ? (
                 <div
                   ref={htnPolaroidRef}
                   aria-hidden="true"
